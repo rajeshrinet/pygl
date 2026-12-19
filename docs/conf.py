@@ -20,7 +20,10 @@ copyright = '2020, Rajesh Singh'
 
 
 # The full version, including alpha/beta/rc tags
-release = '2.0.1'
+# Import pygl here so that a missing dependency stops the build with an error;
+# otherwise autodoc only warns, and the API pages come out empty.
+import pygl
+release = pygl.__version__
 
 
 # -- General configuration ---------------------------------------------------

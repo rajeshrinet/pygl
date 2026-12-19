@@ -44,8 +44,8 @@ Turing patterns (Brusselator), the non-reciprocal Cahn–Hilliard model, and an 
 and [examples/08_activeModels.ipynb](examples/08_activeModels.ipynb): active model B+ (reverse Ostwald ripening) and
 active model H (with the fluid).
 
-The [examples folder](examples/README.md) has numbered notebooks, from Fourier methods and a first diffusion
-solver to coarsening, correlation functions, active models and Gray–Scott patterns.
+The [examples folder](examples/README.md) has ten numbered notebooks: Fourier methods and a first diffusion
+solver; Models A, B and H, whose domains grow as $t^{1/2}$, $t^{1/3}$ and $t$; active models; and Gray–Scott patterns.
 
 **Speed** (Model B, 256², to $t=200$; [examples/10_benchmark.ipynb](examples/10_benchmark.ipynb)):
 
@@ -67,8 +67,12 @@ Install PyGL and required dependencies using
 >> git clone https://github.com/rajeshrinet/pygl.git
 >> cd pygl
 >> pip install -r requirements.txt
->> python setup.py install
+>> pip install -e .
 ``` 
+
+`-e` (editable) links the installation to the checkout, so changes to the Python files take effect at once.
+After changing a Cython file (`pygl/*.pyx`), run `pip install -e .` again to recompile.
+Run the tests with `python -m pytest tests` and the example notebooks with `cd tests && python testNotebooks.py`.
 
 Install PyGL and its dependencies in a `pygl` environment:
 
@@ -87,10 +91,30 @@ Alternatively, install the latest PyPI version
 >> pip install pygl 
 ```
 
+The PyPI release is pygl 2. `pygl.Model`, `pygl.Grid` and `pygl.analysis`, used in the examples, are in
+pygl 3, which is not released yet; to install it from GitHub without cloning:
+
+```
+>> pip install git+https://github.com/rajeshrinet/pygl.git
+```
+
 
 ## Examples
 
-See the [examples folder](https://github.com/rajeshrinet/pygl/tree/master/examples) for a list of examples. 
+The [examples folder](examples/README.md) has notebooks numbered in the order we suggest reading them:
+
+| | | |
+|---|---|---|
+| 01 | [Fourier methods](examples/01_fourierMethod.ipynb) | FFT, spectral derivatives, aliasing, stiffness |
+| 02 | [The diffusion equation](examples/02_diffusionEquation.ipynb) | a first solver by hand, checked against the exact solution |
+| 03 | [Writing equations](examples/03_equations.ipynb) | `pygl.Model` for Model B, active model B+, Swift–Hohenberg, Turing, NRCH, active nematics |
+| 04 | [Model A](examples/04_modelA.ipynb) | non-conserved dynamics, $L \propto t^{1/2}$, curvature-driven motion |
+| 05 | [Model B](examples/05_modelB.ipynb) | free energy, binodals and spinodals, phase separation |
+| 06 | [Coarsening in Model B](examples/06_modelB_coarsening.ipynb) | $S(k)$, $C(r)$, $L \propto t^{1/3}$, scaling, Porod's law |
+| 07 | [Model H](examples/07_modelH.ipynb) | phase separation with a Stokes fluid, $L \propto t$ |
+| 08 | [Active models](examples/08_activeModels.ipynb) | active model B+ and active model H |
+| 09 | [Gray–Scott](examples/09_grayScott.ipynb) | reaction–diffusion patterns and Turing instability |
+| 10 | [Benchmark](examples/10_benchmark.ipynb) | speed of `pygl.Model` against pygl 2 |
 
 ## Publications
 * [Hydrodynamically interrupted droplet growth in scalar active matter](https://doi.org/10.1103/PhysRevLett.123.148005). Rajesh Singh and Michael E. Cates. Phys. Rev. Lett. 123, 148005 (2019).
