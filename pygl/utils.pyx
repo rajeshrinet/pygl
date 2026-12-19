@@ -60,75 +60,62 @@ cpdef structureFactor(u, dim):
     
 
 
+def _binned(u, rr, bins):
+    """Average of u in bins of rr; empty bins give nan."""
+    counts, edges = np.histogram(rr, bins)
+    sums, _ = np.histogram(rr, edges, weights=u)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return sums/counts, 0.5*(edges[:-1] + edges[1:])
+
+
 def avgStructFunc(u, bins, dim):
-    if dim==2:
-        Nx, Ny = np.shape(u)
-        # xx, yy = np.meshgrid(np.arange(-Nx/2, Nx/2),np.arange(-Ny/2, Ny/2))
-        # rr = np.sqrt(xx*xx + yy*yy)
-        kx     = (2*np.pi)*np.fft.fftfreq(Nx)
-        kx, ky = np.meshgrid(kx,kx);
-        k2  = kx*kx + ky*ky; k4=k2*k2 ; 
-        ksq= np.fft.fftshift((k2))
-        rr = np.sqrt(ksq)
-    
-    if dim==3:
-        Nx, Ny, Nz = np.shape(u)
-        xx, yy, zz = np.meshgrid(np.arange(-Nx/2, Nx/2),np.arange(-Ny/2, Ny/2),np.arange(-Nz/2, Nz/2))
-        rr = np.sqrt(xx*xx + yy*yy + zz*zz)
+    """
+    Shell average of a structure factor.
 
+    Parameters
+    ----------
+    u: structure factor as returned by structureFactor (fftshifted, k = 0 at the centre),
+       on a grid of unit spacing
+    bins: number of shells
+    dim: dimensionality
 
-    rr = rr.flatten()        
-    rs = np.sort(rr)
-    ri = np.argsort(rr)
+    Returns
+    -------
+        (S, k): average over shells, and the shell centres |k|
 
-    u  = u.flatten();   ua = np.zeros(bins)
-    u  = u[ri]
-
-    ht, bns = np.histogram(rs, bins)
-    bn = 0.5*(bns[:-1] + bns[1:])
-    hm = np.cumsum(ht)
-
-    ua[0] = np.mean( u[0:ht[0]] )
-    ua[bins-1] = np.mean( u[bins-1-ht[bins-1]:] )
-    for i in range(1, bins-1):
-        ua[i] = np.mean( u[hm[i]+1:hm[i+1]])
-    return ua, bn
-
+    Before pygl 3 the shells were shifted by one bin and the 3D wavevectors were in grid
+    units; see pygl.analysis.structure_factor for grids with box lengths.
+    """
+    u = np.asarray(u)
+    ks = [np.fft.fftshift(2*np.pi*np.fft.fftfreq(n)) for n in u.shape]
+    kk = np.meshgrid(*ks, indexing="ij")
+    rr = np.sqrt(sum(k*k for k in kk))
+    return _binned(u.ravel(), rr.ravel(), bins)
 
 
 def avgCorrFunc(u, bins, dim):
-    if dim==2:
-        Nx, Ny = np.shape(u)
-        # xx, yy = np.meshgrid(np.arange(-Nx/2, Nx/2),np.arange(-Ny/2, Ny/2))
-        # rr = np.sqrt(xx*xx + yy*yy)
-        kx     = np.arange(Nx)
-        kx, ky = np.meshgrid(kx,kx);
-        k2  = kx*kx + ky*ky; k4=k2*k2 ; 
-        ksq= np.fft.fftshift((k2))
-        rr = np.sqrt(ksq)
-    
-    if dim==3:
-        Nx, Ny, Nz = np.shape(u)
-        xx, yy, zz = np.meshgrid(np.arange(Nx), np.arange(Nx), np.arange(Nx))
-        rr = np.sqrt(xx*xx + yy*yy + zz*zz)
+    """
+    Radial average of a correlation function.
 
+    Parameters
+    ----------
+    u: correlation function in the layout returned by ifftn (r = 0 at index 0), for example
+       np.real(np.fft.ifftn(np.fft.ifftshift(structureFactor(phi, dim)))), on a grid of unit spacing
+    bins: number of shells
+    dim: dimensionality
 
-    rr = rr.flatten()        
-    rs = np.sort(rr)
-    ri = np.argsort(rr)
+    Returns
+    -------
+        (C, r): average over shells, and the shell centres |r|, with periodic distances
 
-    u  = u.flatten();   ua = np.zeros(bins)
-    u  = u[ri]
-
-    ht, bns = np.histogram(rs, bins)
-    bn = 0.5*(bns[:-1] + bns[1:])
-    hm = np.cumsum(ht)
-
-    ua[0] = np.mean( u[0:ht[0]] )
-    ua[bins-1] = np.mean( u[bins-1-ht[bins-1]:] )
-    for i in range(1, bins-1):
-        ua[i] = np.mean( u[hm[i]+1:hm[i+1]])
-    return ua, bn
+    Before pygl 3 distances were not periodic and were fftshifted, which scrambled C(r);
+    see pygl.analysis.correlation.
+    """
+    u = np.asarray(u)
+    ds = [np.minimum(np.arange(n), n - np.arange(n)) for n in u.shape]
+    dd = np.meshgrid(*ds, indexing="ij")
+    rr = np.sqrt(sum(d*d for d in dd))
+    return _binned(u.ravel(), rr.ravel(), bins)
 
     
 cpdef azimuthalAverage(u, r, bins):

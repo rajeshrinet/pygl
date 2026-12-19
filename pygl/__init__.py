@@ -1,6 +1,7 @@
 from .grid import Grid
 from .model import Model
 from . import symbolic
+from . import analysis
 
 try:                                   # Cython modules: finite differences, Stokes, utilities
     from . import dms, solvers, utils

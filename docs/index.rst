@@ -20,6 +20,7 @@ API Reference
    :maxdepth: 1
 
    
+   model
    dms
    solvers
    utils

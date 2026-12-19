@@ -39,10 +39,15 @@ velocity solving $\eta\nabla^2\mathbf u-\mu\mathbf u-\nabla p+\mathbf f=0$, $\na
 Also: `m.summary()` shows the split, `m.dispersion(k, about=...)` gives growth rates about a uniform
 state, `m.stabilize("phi", "2*lap(phi)")` moves a linear term into the exact part (larger steps for
 Cahn–Hilliard-type equations), and `noise=` adds conserved or non-conserved noise.
-See [examples/equations.ipynb](examples/equations.ipynb): Model B, active model B+, Swift–Hohenberg,
-Turing patterns (Brusselator), the non-reciprocal Cahn–Hilliard model, and an active nematic with Stokes flow.
+See [examples/03_equations.ipynb](examples/03_equations.ipynb): Model B, active model B+, Swift–Hohenberg,
+Turing patterns (Brusselator), the non-reciprocal Cahn–Hilliard model, and an active nematic with Stokes flow;
+and [examples/08_activeModels.ipynb](examples/08_activeModels.ipynb): active model B+ (reverse Ostwald ripening) and
+active model H (with the fluid).
 
-**Speed** (Model B, 256², to $t=200$; [examples/benchmark.ipynb](examples/benchmark.ipynb)):
+The [examples folder](examples/README.md) has numbered notebooks, from Fourier methods and a first diffusion
+solver to coarsening, correlation functions, active models and Gray–Scott patterns.
+
+**Speed** (Model B, 256², to $t=200$; [examples/10_benchmark.ipynb](examples/10_benchmark.ipynb)):
 
 | | time step | max error | time |
 |---|---|---|---|

@@ -135,3 +135,36 @@ def test_stabilize_changes_scheme_not_equation():
             m.stabilize("phi", "2*lap(phi)")
         m.set(phi=n0); m.run(100, .02); out.append(m["phi"])
     assert np.abs(out[0] - out[1]).max() < 1e-4
+
+
+def test_analysis_single_mode():
+    from scipy.special import j0
+    g = pygl.Grid(128, L=128.); k0 = 2*np.pi*8/128
+    u = np.cos(k0*g.x)*np.ones(g.shape)
+    k, S = pygl.analysis.structure_factor(u, g)
+    assert abs(k[np.argmax(S)] - k0) < 1e-12
+    assert abs(pygl.analysis.length_scale(u, g) - 2*np.pi/k0) < 1e-9
+    r, C = pygl.analysis.correlation(u, g)
+    sel = r < 20                                   # shell average of cos(k0 x) over angles is J0(k0 r)
+    assert np.abs(C[sel] - j0(k0*r[sel])).max() < .08     # few lattice points in the smallest shells
+    assert abs(pygl.analysis.first_zero(r, C) - 2.405/k0) < .3
+
+
+def test_structure_factor_sum_rule():
+    g = pygl.Grid(64, L=32.); u = np.random.default_rng(0).standard_normal(g.shape)
+    S = pygl.analysis.structure_factor(u, g, radial=False)*pygl.analysis._rfft_weights(g)
+    # Parseval: (1/V) sum_k S(k) = <du^2> / dV ... in continuum units: sum S / V = variance
+    assert abs(S.sum()/np.prod(g.L) - u.var()) < 1e-10
+
+
+def test_legacy_shell_averages():
+    """utils.avgStructFunc / avgCorrFunc agree with a single-mode field."""
+    from scipy.special import j0
+    N = 128; g = pygl.Grid(N); k0 = 2*np.pi*10/N
+    u = np.cos(k0*g.x)*np.ones(g.shape) + np.cos(k0*g.y)
+    S = pygl.utils.structureFactor(u, 2)
+    s, k = pygl.utils.avgStructFunc(S, 60, 2)
+    assert abs(k[np.nanargmax(s)] - k0) < 0.02
+    C = np.real(np.fft.ifftn(np.fft.ifftshift(S)))
+    c, r = pygl.utils.avgCorrFunc(C, 60, 2)
+    assert np.nanmax(np.abs(c[:8]/C.flat[0] - j0(k0*r[:8]))) < 0.08

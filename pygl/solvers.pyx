@@ -105,16 +105,45 @@ cdef class Stokes:
         Compute the flow given the Fourier transform of the force per unit area (or volume),
         fk = (fkx, fky[, fkz]). Results in self.vx, self.vy (, self.vz) and their transforms self.vkx, ...
         """
-        cdef int i
-        f = [np.asarray(fk[i]) for i in range(self.dim)]
-        kf = self.k[0]*f[0]
-        for i in range(1, self.dim):
-            kf = kf + self.k[i]*f[i]
-        vk = []
-        for i in range(self.dim):
-            vk.append((f[i] - self.k[i]*kf)*self.G)
-        self.vkx, self.vky = vk[0], vk[1]
-        self.vx = np.real(np.fft.ifftn(vk[0])); self.vy = np.real(np.fft.ifftn(vk[1]))
-        if self.dim == 3:
-            self.vkz = vk[2]; self.vz = np.real(np.fft.ifftn(vk[2]))
+        if self.dim == 2:
+            self._solve2d(np.ascontiguousarray(fk[0], dtype=complex), np.ascontiguousarray(fk[1], dtype=complex))
+        else:
+            self._solve3d(np.ascontiguousarray(fk[0], dtype=complex), np.ascontiguousarray(fk[1], dtype=complex),
+                          np.ascontiguousarray(fk[2], dtype=complex))
         return
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.cdivision(True)
+    cdef _solve2d(self, double complex [:, :] fx, double complex [:, :] fy):
+        cdef int Ny = fx.shape[0], Nx = fx.shape[1], i, j
+        cdef double [:, :] kx = self.k[0], ky = self.k[1], G = self.G
+        vkx = np.empty((Ny, Nx), dtype=complex); vky = np.empty((Ny, Nx), dtype=complex)
+        cdef double complex [:, :] vx = vkx, vy = vky
+        cdef double complex kf
+        for j in range(Ny):
+            for i in range(Nx):
+                kf = kx[j, i]*fx[j, i] + ky[j, i]*fy[j, i]          # k is a unit vector, zero at k = 0 and Nyquist
+                vx[j, i] = (fx[j, i] - kx[j, i]*kf)*G[j, i]
+                vy[j, i] = (fy[j, i] - ky[j, i]*kf)*G[j, i]
+        self.vkx, self.vky = vkx, vky
+        self.vx = np.real(np.fft.ifft2(vkx)); self.vy = np.real(np.fft.ifft2(vky))
+
+    @cython.boundscheck(False)
+    @cython.wraparound(False)
+    @cython.cdivision(True)
+    cdef _solve3d(self, double complex [:, :, :] fx, double complex [:, :, :] fy, double complex [:, :, :] fz):
+        cdef int Nz = fx.shape[0], Ny = fx.shape[1], Nx = fx.shape[2], i, j, l
+        cdef double [:, :, :] kx = self.k[0], ky = self.k[1], kz = self.k[2], G = self.G
+        vkx = np.empty((Nz, Ny, Nx), dtype=complex); vky = np.empty_like(vkx); vkz = np.empty_like(vkx)
+        cdef double complex [:, :, :] vx = vkx, vy = vky, vz = vkz
+        cdef double complex kf
+        for l in range(Nz):
+            for j in range(Ny):
+                for i in range(Nx):
+                    kf = kx[l, j, i]*fx[l, j, i] + ky[l, j, i]*fy[l, j, i] + kz[l, j, i]*fz[l, j, i]
+                    vx[l, j, i] = (fx[l, j, i] - kx[l, j, i]*kf)*G[l, j, i]
+                    vy[l, j, i] = (fy[l, j, i] - ky[l, j, i]*kf)*G[l, j, i]
+                    vz[l, j, i] = (fz[l, j, i] - kz[l, j, i]*kf)*G[l, j, i]
+        self.vkx, self.vky, self.vkz = vkx, vky, vkz
+        self.vx = np.real(np.fft.ifftn(vkx)); self.vy = np.real(np.fft.ifftn(vky)); self.vz = np.real(np.fft.ifftn(vkz))
