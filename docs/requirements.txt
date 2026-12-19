@@ -113,6 +113,7 @@ widgetsnbextension>=4.0.9
 zipp>=3.17.0
 numpy
 sympy
+myst-nb
 wheel
 matplotlib
 cython

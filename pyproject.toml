@@ -1,0 +1,4 @@
+[build-system]
+# setup.py imports numpy and Cython to compile the extensions, so they are needed at build time
+requires = ["setuptools", "wheel", "cython", "numpy"]
+build-backend = "setuptools.build_meta"

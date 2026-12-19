@@ -35,9 +35,25 @@ release = pygl.__version__
 extensions = [
     'sphinx.ext.autodoc',
     'sphinx.ext.coverage',
-    'sphinx.ext.napoleon'
+    'sphinx.ext.napoleon',
+    'myst_nb',                 # Markdown pages and Jupyter notebooks
     # 'numpydoc'
 ]
+
+# The example notebooks are shown with the outputs saved in them; they are not run during the build.
+nb_execution_mode = "off"
+myst_enable_extensions = ["dollarmath", "amsmath"]
+myst_heading_anchors = 3
+suppress_warnings = ["myst.header"]    # some notebooks start at a level-2 heading
+
+# Copy the example notebooks (and their README, used as the index page) from ../examples
+# into docs/examples, because Sphinx only reads files inside the docs folder.
+import pathlib, shutil
+_docs = pathlib.Path(__file__).resolve().parent
+_src, _dst = _docs.parent / "examples", _docs / "examples"
+_dst.mkdir(exist_ok=True)
+for _f in sorted(_src.glob("*.ipynb")) + [_src / "README.md", _src / "banner.jpeg"]:
+    shutil.copy2(_f, _dst / _f.name)
 
 autodoc_member_order = 'bysource'
 autodoc_inherit_docstrings = False

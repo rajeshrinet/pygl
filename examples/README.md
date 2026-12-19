@@ -5,7 +5,7 @@ times were measured on a 2-core machine. All notebooks except 06, 07 and 10 are 
 (`cd tests && python testNotebooks.py`, about 5 minutes).
 
 To run them, install pygl 3 from a checkout (`pip install -r requirements.txt`, then `pip install -e .`;
-see the [main README](../README.md)). The PyPI release, pygl 2, does not have `pygl.Model`.
+see the [main README](https://github.com/rajeshrinet/pygl/blob/master/README.md)). The PyPI release, pygl 2, does not have `pygl.Model`.
 
 ## Numerics
 

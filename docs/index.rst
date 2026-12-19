@@ -13,6 +13,24 @@ Please see installation instructions and more details in the `README.md <https:/
 
 
 
+Examples
+========
+
+Notebooks with worked examples, from Fourier methods to Models A, B and H, active models and Gray–Scott
+patterns. They are shown with their saved outputs; to run them, see the `README <https://github.com/rajeshrinet/pygl/blob/master/README.md>`_.
+
+.. toctree::
+   :maxdepth: 1
+
+   examples/README
+
+.. toctree::
+   :hidden:
+   :glob:
+
+   examples/[0-9]*
+
+
 API Reference
 =============
 
@@ -24,3 +42,12 @@ API Reference
    dms
    solvers
    utils
+
+
+Changelog
+=========
+
+.. toctree::
+   :maxdepth: 1
+
+   changelogs
