@@ -2,7 +2,10 @@ from scipy.io import savemat
 import numpy as np
 import matplotlib.pyplot as plt
 from numpy import pi
-from tqdm import tqdm
+try:
+    from tqdm import tqdm
+except ImportError:                      # tqdm is optional
+    tqdm = lambda x, **k: x
 from matplotlib.animation import FuncAnimation
 
 import scipy.fft
@@ -67,12 +70,9 @@ class FPS_ModelB():
 
     
     def getLength(self):
-        u1 = np.abs( (self.u) );  
-        a2, b2 = avgFuncKspace(u1*u1/(Ng*Ng), self.qmod, int(self.Ng/4))
-        
-        LL = 2*np.pi*np.sum(b2)/np.sum(a2*b2)
-        print (np.max(a2), np.max(b2), LL)
-        return LL
+        """Domain size 2 pi / <k>, with <k> weighted by the structure factor S(k)."""
+        S = np.abs(self.u)**2; S[0, 0] = 0
+        return 2*np.pi*np.sum(S)/np.sum(self.qmod*S)
 
 
     def structureFactor(self, u, dim):

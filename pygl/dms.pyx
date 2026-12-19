@@ -45,7 +45,7 @@ cdef class FD:
         '''
         m-th order differentiation matrix using central differences.
         '''
-        cdef int N=self.N, s=self.N, st=self.st
+        cdef int N=self.N, s=self.s, st=self.st
 
         self.diffweight(m)           
         D = spdiags(self.data, self.stp, N, N)
@@ -53,10 +53,8 @@ cdef class FD:
         #ensure PBC  
         D += spdiags(self.data[st+1:s,:],self.diagsL,N,N) + spdiags(self.data[0:st,:],self.diagsU,N,N)
         
-        # scale by grid resolution
-        D = D/(self.h**m)
-
-        return D
+        # the weights already include 1/h^m (see diffweight); dividing again was a bug
+        return D.tocsr()
             
         
     cpdef diffweight(self, int m):        
@@ -104,73 +102,54 @@ cdef class FD:
 cdef class FourierSpectral:
     ''' 
     Spectral method using Fourier tranform to compute differentiation matrices (DM)
+
+    grid: dict with "dim" and "Nx" (and "Ny"); optional "Lx", "Ly" (box lengths,
+    default: unit grid spacing, L = N).
     '''
     cdef:
         readonly int Nx, Ny, dim
-        readonly double h, facy, facz  
+        readonly double h, facy, facz, Lx, Ly
         readonly np.ndarray data, kx, ky, ksq
 
     
     def __init__(self, grid):
-        '''
-        grid is the argument
-        '''
         self.dim = grid.get('dim')
-        
+        self.Nx = grid.get('Nx')
+        self.Lx = grid.get('Lx', self.Nx)
+        kxx = 2*np.pi*np.fft.fftfreq(self.Nx, self.Lx/self.Nx)
 
         if self.dim == 1: 
-            self.Nx = grid.get('Nx')
-            self.kx  = 2*np.pi*np.fft.fftfreq(self.Nx)
+            self.kx  = kxx
             self.ksq = self.kx*self.kx
 
         elif self.dim == 2:
-            self.Nx, self.Ny = grid.get('Nx'), grid.get('Ny')
-            kxx = 2*np.pi*np.fft.fftfreq(self.Nx)
-            kyy = 2*np.pi*np.fft.fftfreq(self.Ny)
+            self.Ny = grid.get('Ny', self.Nx)
+            self.Ly = grid.get('Ly', self.Ny)
+            kyy = 2*np.pi*np.fft.fftfreq(self.Ny, self.Ly/self.Ny)
             self.kx, self.ky = np.meshgrid(kxx, kyy)
             self.ksq = self.kx*self.kx + self.ky*self.ky
+        else:
+            raise ValueError('FourierSpectral: dim must be 1 or 2; use pygl.Grid for 3D')
 
 
     cpdef diffmat(self, int m):
         '''
-        m-th order differentiation matrix using FourierSpectral
+        m-th order differentiation operator in Fourier space. For dim=2 and odd m,
+        a tuple (d^m/dx^m, d^m/dy^m); for even m, the m/2-th power of the Laplacian.
         '''
         if self.dim==1:
-            if m==1:
-                D = 1j*self.kx
-            elif m==2:
-                D = -self.kx*self.kx
-            else:
-                print ('construct using combination of 1 and 2!')
-
-        elif self.dim==2:
-            if m==1:
-                D = (1j*self.kx, 1j*self.ky)
-            elif m==2:
-                D = -(self.kx*self.kx + self.ky*self.ky)
-            else:
-                print ('construct using combination of 1 and 2!')
-        
-        else:
-            print ('to implement 3D soon!')
-        return D
+            return (1j*self.kx)**m
+        if m % 2 == 1:
+            return ((1j*self.kx)**m, (1j*self.ky)**m)
+        return (-self.ksq)**(m//2)
             
         
     cpdef dealias(self, double kDA):        
         '''
         dealias operator
-        kDA: fraction of the wavectors which are not set to zero
+        kDA: fraction of the wavevectors which are not set to zero (2/3 for quadratic products)
         '''
-        kxx = 2*np.pi*np.fft.fftfreq(self.Nx)
-        kyy = 2*np.pi*np.fft.fftfreq(self.Ny)
-        kx, ky = np.meshgrid(kxx, kyy)
-        
-        kmax = kDA*np.max(np.abs(kx))
-        
-        filtr1 = np.ones_like(kx)
-        filtr2 = np.ones_like(ky)
-        
-        filtr1[np.where(np.abs(kx)>kmax)] = 0.
-        filtr2[np.where(np.abs(ky)>kmax)] = 0.
-        
-        return filtr1*filtr2
+        filtr = np.abs(self.kx) <= kDA*np.max(np.abs(self.kx))
+        if self.dim == 2:
+            filtr = filtr & (np.abs(self.ky) <= kDA*np.max(np.abs(self.ky)))
+        return filtr.astype(float)

@@ -44,7 +44,7 @@ cpdef structureFactor(u, dim):
     if dim==1:
         uk = np.fft.fft(u)
         uk = np.fft.fftshift(uk)
-        uu = np.abs(uk)
+        u2 = np.abs(uk*uk)
 
     if dim==2:
         uk = np.fft.fft2(u)
@@ -375,11 +375,7 @@ cdef class FiniteDifference:
                     self.jdwn[j] = j-1
 
         elif self.dim == 3:
-            self.Nx, self.Ny, self.Nz = grid.get('Nx'), grid.get('Ny'), grid.get('Nz')
-                                                                         
-            self.vx  = np.empty(self.Nx, self.Ny, self.Nz)
-            self.vy  = np.empty(self.Nx, self.Ny, self.Nz)
-            self.vz  = np.empty(self.Nx, self.Ny, self.Nz)
+            raise NotImplementedError('FiniteDifference is 2D only; use pygl.Grid and pygl.Model for 3D')
 
     cpdef diffx(self, double [:,:] u):        
         '''
@@ -467,14 +463,18 @@ cdef class FiniteDifference:
         computes d/dx u
         '''
         du = np.zeros(np.shape(u), dtype=DTYPE)
-        cdef int i, j, jup, jup2, jup3, jup4, jup5, jdw, jdw2, jdw3, jdw4, jdw5
+        cdef int i, j
         cdef double [:,:] du1 = du 
 
         cdef double t1 = 1.0/3, t2 = 1.0/12
+        cdef int [:] iup = self.iupa
+        cdef int [:] jup = self.jupa
+        cdef int [:] idw = self.idwn
+        cdef int [:] jdw = self.jdwn
 
         for i in range(self.Nx):
             for j in range(self.Ny):
-                du1[i,j] = t1*(u[i,j+1]-u[i,j-1]) + t2*(u[i+1,j+1]+u[i+1,j-1]) - t2*(u[i-1,j+1]+u[i-1,j-1])
+                du1[i,j] = t1*(u[i,jup[j]]-u[i,jdw[j]]) + t2*(u[iup[i],jup[j]]+u[iup[i],jdw[j]]) - t2*(u[idw[i],jup[j]]+u[idw[i],jdw[j]])
         return du 
     
     cpdef diffy2(self, double [:,:] u):        
@@ -482,14 +482,18 @@ cdef class FiniteDifference:
         computes d/dx u
         '''
         du = np.zeros(np.shape(u), dtype=DTYPE)
-        cdef int i, j, jup, jup2, jup3, jup4, jup5, jdw, jdw2, jdw3, jdw4, jdw5
+        cdef int i, j
         cdef double [:,:] du1 = du 
 
         cdef double t1 = 1.0/3, t2 = 1.0/12
+        cdef int [:] iup = self.iupa
+        cdef int [:] jup = self.jupa
+        cdef int [:] idw = self.idwn
+        cdef int [:] jdw = self.jdwn
 
         for i in range(self.Nx):
             for j in range(self.Ny):
-                du1[i,j] = t1*(u[i+1,j]-u[i-1,j]) + t2*(u[i+1,j-1]+u[i+1,j+1]) - t2*(u[i-1,j-1]+u[i-1,j+1])
+                du1[i,j] = t1*(u[iup[i],j]-u[idw[i],j]) + t2*(u[iup[i],jdw[j]]+u[iup[i],jup[j]]) - t2*(u[idw[i],jdw[j]]+u[idw[i],jup[j]])
         return du 
     
     cpdef lap2(self, double [:,:] u):        
@@ -497,14 +501,18 @@ cdef class FiniteDifference:
         computes d/dx u
         '''
         du = np.zeros(np.shape(u), dtype=DTYPE)
-        cdef int i, j, jup, jup2, jup3, jup4, jup5, jdw, jdw2, jdw3, jdw4, jdw5
+        cdef int i, j
         cdef double [:,:] du1 = du 
 
         cdef double t1 = 1.0/6, t2 = 4.0/6, t3=20/6.0
+        cdef int [:] iup = self.iupa
+        cdef int [:] jup = self.jupa
+        cdef int [:] idw = self.idwn
+        cdef int [:] jdw = self.jdwn
 
         for i in range(self.Nx):
             for j in range(self.Ny):
-                du1[i,j] = t1*(u[i-1,j-1]+u[i-1,j+1]+u[i+1,j+1]+u[i+1,j-1]) + t2*( u[i,j+1]+u[i,j-1]+u[i-1,j]+u[i+1,j] ) - t3*u[i,j]
+                du1[i,j] = t1*(u[idw[i],jdw[j]]+u[idw[i],jup[j]]+u[iup[i],jup[j]]+u[iup[i],jdw[j]]) + t2*( u[i,jup[j]]+u[i,jdw[j]]+u[idw[i],j]+u[iup[i],j] ) - t3*u[i,j]
         return du 
 
     cpdef diffy1(self, double [:,:] u):        

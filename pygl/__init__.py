@@ -1,7 +1,12 @@
-import pygl.dms
-import pygl.models
-import pygl.solvers
-import pygl.utils
+from .grid import Grid
+from .model import Model
+from . import symbolic
+
+try:                                   # Cython modules: finite differences, Stokes, utilities
+    from . import dms, solvers, utils
+except ImportError:                    # not compiled yet
+    pass
+from . import models
 
 ## latest version of PyGL
-__version__="2.2.0"
+__version__ = "3.0.0.dev0"

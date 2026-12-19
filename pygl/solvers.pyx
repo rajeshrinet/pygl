@@ -41,22 +41,25 @@ def getRN():
     return (gaussianRn())
 
 DTYPE   = np.float64
-ctypedef np.float_t DTYPE_t
-@cython.wraparound(False)
-@cython.boundscheck(False)
-@cython.cdivision(True)
+
+
 cdef class Stokes:
     """
-    Numerical solution of Stokes equation on 2D or 3D grid. 
+    Numerical solution of the Stokes equation on a periodic 2D or 3D grid,
 
-    ...
+        eta lap u - mu u - grad p + f = 0,    div u = 0,
+
+    by projection in Fourier space:  u_k = (I - k k / k^2) f_k / (eta k^2 + mu).
+    The k = 0 mode and the Nyquist modes are set to zero.
 
     Parameters
     ----------
     eta: float 
-        Viscosity of the fluid (eta)
+        Viscosity of the fluid
     grid: dict 
-        Grid and its properties as a dict
+        "dim", "Nx", "Ny" (and "Nz"); optional "Lx", "Ly", "Lz" (default: unit spacing)
+    mu: float, optional
+        Friction with a substrate (default 0)
 
     Example
     ----------
@@ -64,175 +67,54 @@ cdef class Stokes:
     >>> eta    = .1
     >>> grid   = {"dim":2, "Nx":32, "Ny":32}
     >>> stokes = pygl.solvers.Stokes(eta, grid)
-
+    >>> stokes.solve((np.fft.fft2(fx), np.fft.fft2(fy)))     # stokes.vx, stokes.vy
    """
-
-    
     cdef:
-        readonly int Np, Nx, Ny, Nz, dim, NN
-        readonly double facx, facy, facz , eta
-        readonly np.ndarray vx, vy, vz, fkx, fky, fkz, vkx, vky, vkz
-    
-    def __init__(self, eta, grid):
+        readonly int Nx, Ny, Nz, dim
+        readonly double eta, mu
+        readonly object k, G, vx, vy, vz, vkx, vky, vkz
 
-        self.dim = grid.get('dim')
-        self.eta = eta
-    
-        if self.dim == 2: 
-            self.Nx, self.Ny = grid.get('Nx'), grid.get('Ny')
-            self.facx = 2*PI/self.Nx
-            self.facy = 2*PI/self.Ny
-
-            self.vx  = np.empty((self.Nx, self.Ny))
-            self.vy  = np.empty((self.Nx, self.Ny))
-            self.fkx = np.empty((self.Nx, self.Ny), dtype=np.complex128)    
-            self.fky = np.empty((self.Nx, self.Ny), dtype=np.complex128)
-            self.vkx = np.empty((self.Nx, self.Ny), dtype=np.complex128)    
-            self.vky = np.empty((self.Nx, self.Ny), dtype=np.complex128)
-        
-        elif self.dim == 3:
-            self.Nx, self.Ny, self.Nz = grid.get('Nx'), grid.get('Ny'), grid.get('Nz')
-            self.facx = 2*PI/self.Nx
-            self.facy = 2*PI/self.Ny
-            self.facz = 2*PI/self.Nz
-                                                                         
-            self.vx  = np.empty((self.Nx, self.Ny, self.Nz))
-            self.vy  = np.empty((self.Nx, self.Ny, self.Nz))
-            self.vz  = np.empty((self.Nx, self.Ny, self.Nz))
-            self.fkx = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128) 
-            self.fky = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128)
-            self.fkz = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128)
-            self.vkx = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128) 
-            self.vky = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128)
-            self.vkz = np.empty((self.Nx, self.Ny, self.Nz), dtype=np.complex128)
-       
-        else:
+    def __init__(self, eta, grid, mu=0.0):
+        self.dim = grid.get('dim'); self.eta = eta; self.mu = mu
+        if self.dim not in (2, 3):
             raise Exception('Current support is only for 2D or 3D')
-       
-         
+        Ns = [grid.get('Nx'), grid.get('Ny', grid.get('Nx'))] + ([grid.get('Nz', grid.get('Nx'))] if self.dim == 3 else [])
+        Ls = [grid.get(k, n) for k, n in zip(('Lx', 'Ly', 'Lz'), Ns)]
+        self.Nx, self.Ny = Ns[0], Ns[1]; self.Nz = Ns[2] if self.dim == 3 else 0
+        ks = []
+        for n, L in zip(Ns, Ls):
+            k1 = 2*np.pi*np.fft.fftfreq(n, L/n)
+            if n % 2 == 0:
+                k1[n//2] = 0                                   # Nyquist mode: no derivative
+            ks.append(k1)
+        # arrays are indexed (y, x) or (z, y, x)
+        grids = np.meshgrid(*ks[::-1], indexing='ij')[::-1]    # kx, ky, (kz)
+        self.k = grids
+        k2 = grids[0]*grids[0]
+        for kk in grids[1:]:
+            k2 = k2 + kk*kk
+        zero = k2 == 0
+        self.G = np.where(zero, 0, 1/np.where(zero, 1, eta*k2 + mu))
+        unit = []
+        for kk in grids:
+            unit.append(np.where(zero, 0, kk/np.sqrt(np.where(zero, 1, k2))))   # unit vectors
+        self.k = unit
+
     cpdef solve(self, fk):
         """
-        Compute flow given force per unit area 
-
-        self.vx, self.vy and self.vz contains the flow computed
-
-        ...
-
-        Parameters
-        ----------
-        fk: np.array 
-            Fourier transform of the force per unit area on the grid
-
-        Example
-        ----------
-        >>> import pygl 
-        >>> eta    = .1
-        >>> grid   = {"dim":2, "Nx":32, "Ny":32}
-        >>> stokes = pygl.solvers.Stokes(eta, grid)
-        >>> fkx    = np.random.random((32, 32))
-        >>> fky    = np.random.random((32, 32))
-        >>> stokes.solve( (fkx, fky) )
-       """
-
-        cdef int dim = self.dim
-        if dim == 2:
-            self._solve2d(fk)
-
-        elif dim == 3:
-            self._solve3d(fk)
-        return
-        
-        
-    cdef _solve2d(self, fk):        
-         
-        self.fkx = fk[0]
-        self.fky = fk[1]        
-        
-        cdef:
-            complex [:,:] fkx = self.fkx
-            complex [:,:] fky = self.fky
-            complex [:,:] vkx = self.vkx
-            complex [:,:] vky = self.vky
-            
-            int jx, jy, Nx, Ny
-            double facx, facy, iksq, kx, ky, ieta
-            double complex fdotk
-        Nx = self.Nx
-        Ny = self.Ny 
-    
-        facx = self.facx
-        facy = self.facy
-        ieta = 1.0/self.eta
-        
-        for jy in range(Ny): 
-            ky = jy*facy if jy<=Ny/2 else (-Ny+jy)*facy
-            for jx in range(Nx): 
-                kx = jx*facx if jx<=Nx/2 else (-Nx+jx)*facx
-                if kx == 0 and ky == 0:
-                    iksq = 0.0
-                else:
-                    iksq = 1.0/(kx*kx + ky*ky)
-                fdotk    = kx*fkx[jy, jx] + ky*fky[jy, jx]
-                
-                vkx[jy, jx] = ( fkx[jy, jx] - fdotk*kx*iksq )*iksq*ieta
-                vky[jy, jx] = ( fky[jy, jx] - fdotk*ky*iksq )*iksq*ieta
-
-        vkx[0, 0] = 0.0     #the integral of the fluid flow vanishes
-        vky[0, 0] = 0.0
-        
-        self.vx = np.real(np.fft.ifft2(self.vkx))
-        self.vy = np.real(np.fft.ifft2(self.vky))
-        return
-
-
-    cdef _solve3d(self, fk):
-        self.fkx = fk[0]
-        self.fky = fk[1]        
-        self.fkz = fk[2]        
-        
-        cdef:
-            complex [:,:,:] fkx = self.fkx
-            complex [:,:,:] fky = self.fky
-            complex [:,:,:] fkz = self.fkz
-            complex [:,:,:] vkx = self.vkx
-            complex [:,:,:] vky = self.vky
-            complex [:,:,:] vkz = self.vkz
-            
-            int jx, jy, jz, Nx, Ny, Nz
-            double facx, facy, facz, iksq, kx, ky, kz, ieta
-            double complex fdotk
-        Nx = self.Nx
-        Ny = self.Ny 
-        Nz = self.Nz 
-    
-        facx = self.facx
-        facy = self.facy
-        facz = self.facz
-        ieta = 1.0/self.eta
-        
-        for jz in range(Nz): 
-            for jy in range(0, Ny): 
-                for jx in range(0, Nx): 
-                    kx = jx*facx if jx <= Nx / 2 else (-Nx+jx)*facx
-                    ky = jy*facy if jy <= Ny / 2 else (-Ny+jy)*facy
-                    kz = jz*facz if jz <= Nz / 2 else (-Nz+jz)*facz
-
-                    if kx == 0 and ky == 0:
-                        iksq = 0.0
-                    else:
-                        iksq = 1.0/(kx*kx + ky*ky)
-                    fdotk = kx*fkx[jz, jy, jx] + ky*fky[jz, jy, jx] + kz*fkz[jz, jy, jx]
-                    
-                    vkx[jy, jx, jz] = ( fkx[jy, jx, jz] - fdotk*kx*iksq )*iksq*ieta
-                    vky[jy, jx, jz] = ( fky[jy, jx, jz] - fdotk*ky*iksq )*iksq*ieta 
-                    vkz[jy, jx, jz] = ( fkz[jy, jx, jz] - fdotk*kz*iksq )*iksq*ieta 
-
-        vkx[0, 0, 0] = 0.0  #the integral of the fluid flow vanishes
-        vky[0, 0, 0] = 0.0
-        vkz[0, 0, 0] = 0.0
-        
-        self.vx = np.real(np.fft.ifftn(self.vkx))
-        self.vy = np.real(np.fft.ifftn(self.vky))
-        self.vz = np.real(np.fft.ifftn(self.vkz))
-
+        Compute the flow given the Fourier transform of the force per unit area (or volume),
+        fk = (fkx, fky[, fkz]). Results in self.vx, self.vy (, self.vz) and their transforms self.vkx, ...
+        """
+        cdef int i
+        f = [np.asarray(fk[i]) for i in range(self.dim)]
+        kf = self.k[0]*f[0]
+        for i in range(1, self.dim):
+            kf = kf + self.k[i]*f[i]
+        vk = []
+        for i in range(self.dim):
+            vk.append((f[i] - self.k[i]*kf)*self.G)
+        self.vkx, self.vky = vk[0], vk[1]
+        self.vx = np.real(np.fft.ifftn(vk[0])); self.vy = np.real(np.fft.ifftn(vk[1]))
+        if self.dim == 3:
+            self.vkz = vk[2]; self.vz = np.real(np.fft.ifftn(vk[2]))
         return

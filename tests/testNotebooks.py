@@ -93,7 +93,8 @@ cwd0 =os.getcwd()
 os.chdir('../examples/')
 cwd =os.getcwd()
 
-path1 = cwd+'/fourierMethod.ipynb'   
-path2 = cwd+'/diffusionEquation.ipynb' 
-test_notebook(path1)
-test_notebook(path2)
+ok = True
+for name in ('fourierMethod.ipynb', 'diffusionEquation.ipynb', 'equations.ipynb'):
+    ok &= test_notebook(cwd + '/' + name)
+if not ok:
+    sys.exit(1)

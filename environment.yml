@@ -7,4 +7,7 @@ dependencies:
   - numpy
   - matplotlib
   - cython
-  - scipy 
+  - scipy
+  - sympy
+  - tqdm
+  - pytest

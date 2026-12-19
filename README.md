@@ -13,6 +13,45 @@ The above simulation is done using PyGL. It shows steady-state microphase separa
 
  
 
+## Write the equations, as on paper
+
+```python
+import numpy as np, pygl
+
+g = pygl.Grid(256, L=128)                                   # periodic, 256 x 256 points
+m = pygl.Model(g, "phi", dict(a=-.25, b=.25, kappa=1, lam=1.2, zeta=2),
+               noise=dict(phi=("conserved", 0.02)))
+m.define("mu", "a*phi + b*phi**3 - kappa*lap(phi) + lam*grad2(phi)")
+m.equation("dt(phi) = lap(mu) - zeta*div(lap(phi)*grad(phi))")   # active model B+
+m.set(phi=0.1*np.random.randn(*g.shape))
+m.run(T=1000, dt=0.05, every=100)                          # snapshots in m.snapshots
+```
+
+PyGL splits each right-hand side into the part that is **linear in the fields** (in Fourier space a
+multiplier, or a matrix for each wavevector when fields are coupled) and the **rest**. The linear part
+is integrated exactly; the rest is evaluated pseudo-spectrally with real FFTs, with derivatives taken
+from the Fourier coefficients and outer operators such as the `lap` in `lap(phi**3)` applied in Fourier
+space. Time stepping is second-order exponential time differencing (ETD2), so stiff terms like $k^4$
+put no limit on the time step.
+
+Operators: `dx dy dz lap bilap grad div curl dot grad2 adv vec`, and `stokes(f, eta, mu)` for the
+velocity solving $\eta\nabla^2\mathbf u-\mu\mathbf u-\nabla p+\mathbf f=0$, $\nabla\cdot\mathbf u=0$.
+Also: `m.summary()` shows the split, `m.dispersion(k, about=...)` gives growth rates about a uniform
+state, `m.stabilize("phi", "2*lap(phi)")` moves a linear term into the exact part (larger steps for
+Cahn–Hilliard-type equations), and `noise=` adds conserved or non-conserved noise.
+See [examples/equations.ipynb](examples/equations.ipynb): Model B, active model B+, Swift–Hohenberg,
+Turing patterns (Brusselator), the non-reciprocal Cahn–Hilliard model, and an active nematic with Stokes flow.
+
+**Speed** (Model B, 256², to $t=200$; [examples/benchmark.ipynb](examples/benchmark.ipynb)):
+
+| | time step | max error | time |
+|---|---|---|---|
+| `pygl.Model` | 0.5 | 1.9e-4 | 0.6 s |
+| `pygl.models.FPS_ModelB` | 0.05 | 1.8e-4 | 8.9 s |
+| `pygl.Model` | 0.05 | 1.5e-5 | 6.0 s |
+| `pygl.models.FPS_ModelB` | 0.005 | 1.8e-5 | 99 s |
+
+
 ## Installation
 
 ### From a checkout of this repository

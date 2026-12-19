@@ -1,5 +1,9 @@
 numpy
-jupyter
-matplotlib
+scipy
+sympy
 cython
-scipy 
+matplotlib
+jupyter
+tqdm
+pytest
+nbconvert
