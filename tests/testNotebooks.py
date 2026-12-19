@@ -94,8 +94,8 @@ os.chdir('../examples/')
 cwd =os.getcwd()
 
 ok = True
-for name in ('01_fourierMethod.ipynb', '02_diffusionEquation.ipynb', '03_equations.ipynb', '04_modelB.ipynb',
-             '06_modelB_correlations.ipynb', '08_activeModels.ipynb', '09_grayScott.ipynb'):
+for name in ('01_fourierMethod.ipynb', '02_diffusionEquation.ipynb', '03_equations.ipynb', '04_modelA.ipynb', '05_modelB.ipynb',
+             '08_activeModels.ipynb', '09_grayScott.ipynb'):
     ok &= test_notebook(cwd + '/' + name)
 if not ok:
     sys.exit(1)

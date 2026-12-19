@@ -1,7 +1,7 @@
 # PyGL examples
 
 Notebooks, numbered in the order we suggest reading them. Each runs from top to bottom on a laptop; the
-time given is for one CPU core. All notebooks except 05, 07 and 10 are run in the tests
+time given is for one CPU core. All notebooks except 06, 07 and 10 are run in the tests
 (`cd tests && python testNotebooks.py`).
 
 ## Numerics
@@ -14,12 +14,14 @@ time given is for one CPU core. All notebooks except 05, 07 and 10 are run in th
 
 ## Phase separation
 
+Models A, B and H are the three classic relaxational dynamics (Hohenberg and Halperin 1977).
+
 | | notebook | what it shows | time |
 |---|---|---|---|
-| 04 | [Model B](04_modelB.ipynb) | Free energy, binodals and spinodals; phase separation from a quench. | 40 s |
-| 05 | [Coarsening in Model B](05_modelB_coarsening.ipynb) | Cahn's linear theory against simulation; $L \propto t^{1/3}$ from $S(k)$ and from $C(r)$; scaling collapse; Porod's law; droplet ripening; the Model A disc test $dA/dt = -2\pi\kappa$. | 3 min |
-| 06 | [Structure factor and correlation function](06_modelB_correlations.ipynb) | Definitions and normalisations; Wiener–Khinchin; checks against brute force and the sum rule; length scales; two common mistakes (an `fftshift` before the inverse FFT, non-periodic distances). | 12 s |
-| 07 | [Model B with `FPS_ModelB`](07_modelB_ST.ipynb) | A long run with the pygl 2 solver `pygl.models.FPS_ModelB` and its structure factor. Uses LaTeX for the figure text (`usetex`) and $10^5$ steps on $256^2$. | long |
+| 04 | [Model A](04_modelA.ipynb) | Non-conserved dynamics (Allen–Cahn): $k = 0$ grows fastest; coarsening $L \propto t^{1/2}$ from the interface length and from $S(k)$; a shrinking disc, $dA/dt = -2\pi\kappa$ (and how a large time step spoils it); the mean is not conserved. | 30 s |
+| 05 | [Model B](05_modelB.ipynb) | Free energy, binodals and spinodals; phase separation from a quench. | 40 s |
+| 06 | [Coarsening in Model B](06_modelB_coarsening.ipynb) | Cahn's linear theory against simulation; $S(k)$ and $C(r)$, with checks against a direct average and the sum rule and two common mistakes; $L \propto t^{1/3}$ from both; scaling collapse; Porod's law; droplet ripening. | 3 min |
+| 07 | [Model H](07_modelH.ipynb) | Phase separation with a Stokes fluid: the capillary force drives flow, and domains grow as $L \propto t$ (Siggia) instead of $t^{1/3}$; streamlines; why in 2D the linear law holds only while the pattern stays connected. | 2 min |
 
 ## Active matter and patterns
 

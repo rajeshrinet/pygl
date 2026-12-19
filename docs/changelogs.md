@@ -31,11 +31,12 @@
   spectral versus finite-difference convergence, the Gibbs phenomenon, odd derivatives and the Nyquist mode,
   aliasing of products and the 2/3 rule, and stiffness (explicit Euler against ETD2 in `pygl.Model`). Fixes errors in
   the inverse DFT, the Cooley-Tukey step, the aliasing example and the translation demo.
-* Examples numbered 01-10, with `examples/README.md`. New: `02_diffusionEquation.ipynb` (rewritten: exact solution,
+* Examples numbered 01-10, with `examples/README.md`; `modelB_ST.ipynb` removed. New notebooks: `04_modelA.ipynb` (Allen-Cahn coarsening, t^{1/2},
+  disc test) and `07_modelH.ipynb` (Model H with Stokes flow, L ~ t). New: `02_diffusionEquation.ipynb` (rewritten: exact solution,
   error and stability of finite differences, exact spectral step, random walkers, screening length), `09_grayScott.ipynb`
   (rewritten with `pygl.Model`: linear stability map, seeded patterns, a Turing pattern from noise; the old notebook used
-  `np.int`, removed from numpy), `06_modelB_correlations.ipynb` (moved from the package folder and rewritten: it called
-  `pygl.solvers.ModelB`, which does not exist).
+  `np.int`, removed from numpy), `modelB_correlations.ipynb` (moved from the package folder, rewritten and merged into `06_modelB_coarsening.ipynb`:
+  it called `pygl.solvers.ModelB`, which does not exist).
 * `utils.avgStructFunc` put every shell one bin off; `utils.avgCorrFunc` used non-periodic, fftshifted distances. Both fixed,
   for 1, 2 and 3 dimensions.
 * Tests: `tests/test_model.py` (pytest) checks the solvers against known results; run in CI.

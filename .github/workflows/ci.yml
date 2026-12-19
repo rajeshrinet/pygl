@@ -23,3 +23,7 @@ jobs:
       - name: Install pygl 
         run: python setup.py install --user || exit 1
 
+      - name: Build extensions in place and run the tests
+        run: |
+          python setup.py build_ext --inplace
+          python -m pytest -q tests
